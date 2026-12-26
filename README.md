@@ -2,15 +2,45 @@
 
 Discrete mathematics, graphs and optimisation in C11: colouring, shortest paths, percolation and linear programming, each theorem checked numerically.
 
-Plain C11 with only `libm`. Every theorem the code relies on is stated in the theory handbook (`docs/theory`) with a figure, the function that implements it and the test that checks it numerically.
+Plain C11 with only `libm`. Every theorem the code relies on is stated in the theory handbook ([docs/theory](docs/theory/README.md)) with its assumptions, a proof outline or a reference, a figure, the function that implements it and the test that checks it numerically.
 
-## Status
+## Models
 
-Work in progress. The first model and the theory handbook skeleton come in M1.
+### Shortest paths: Dijkstra and Bellman–Ford
+
+Both algorithms compute the distances $\delta(s, v)$ from one source on a weighted directed graph. They rest on optimal substructure: every prefix of a shortest path is a shortest path. Dijkstra's algorithm (binary heap) needs non-negative weights; Bellman–Ford relaxes every edge in rounds, needs at most $n - 1$ of them, and reports a negative cycle reachable from the source when round $n$ still changes a distance. Both are compared with the Floyd–Warshall algorithm written out in the tests ([src/paths.c](src/paths.c), theory in [docs/theory/01-shortest-paths.md](docs/theory/01-shortest-paths.md)).
+
+![Rounds of Bellman–Ford against the number of vertices](docs/theory/figures/rounds.svg)
+
+![Distance of a vertex on a planted cycle after each round](docs/theory/figures/negative-cycle.svg)
+
+What `make test` compares with theory (measured on the current code; random graphs from fixed seeds):
+
+| Check | Measured | Theory | Tolerance |
+|---|---|---|---|
+| Dijkstra and Bellman–Ford against Floyd–Warshall, 200 graphs with weights in $[0, 10]$ (2539 reachable vertices) | largest relative difference $3.4 \times 10^{-16}$ | equal distances, same unreachable vertices | $1 \times 10^{-9}$ |
+| Optimal substructure along the paths read from the predecessors | 11092 prefixes, 0 violations | every prefix weight equals the distance of its last vertex | $1 \times 10^{-9}$ |
+| Bellman–Ford on 200 graphs with negative weights and no negative cycle (185 with a negative weight) | largest relative difference $1.9 \times 10^{-15}$ from Dijkstra on the unshifted weights; at most $n - 1$ rounds | $\delta_h(s, v) = \delta_g(s, v) + \phi(s) - \phi(v)$ | $1 \times 10^{-9}$ |
+| Rounds on the path $0 \to \dots \to 49$ | 49 with the edges in reverse order, 1 in order | the bound $n - 1$ is attained | exact |
+| Negative-cycle flag on 300 graphs with weights in $[-k, 10]$ | agrees with Floyd–Warshall on 300 of 300 (118 with a reachable negative cycle, 182 without) | flagged if and only if a negative cycle is reachable | exact |
+
+Random graphs need few rounds: at most 8 for $n \le 100$ and $m = 3n$, against the bound 99 that the reversed path attains.
+
+## Running
+
+```sh
+make               # build the tests and the figure generator
+make test          # the models against theory (under a second)
+make check         # build, tests and the theory handbook check
+make theory-figs   # regenerate docs/theory/figures and values.md
+make theory-check  # docs/theory against the code
+```
+
+Needs a C11 compiler and `make`; the handbook check needs Python 3 (standard library only).
 
 ## Planned models
 
-Discrete mathematics, graphs and optimisation: Dijkstra and Bellman–Ford shortest paths, Max-flow min-cut theorem, Graph colouring and Brooks' theorem, Euler and Hamilton paths, Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
+Discrete mathematics, graphs and optimisation: Max-flow min-cut theorem, Graph colouring and Brooks' theorem, Euler and Hamilton paths, Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
 
 ## License
 
