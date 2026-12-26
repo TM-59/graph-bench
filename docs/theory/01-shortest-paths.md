@@ -36,7 +36,7 @@ and $\delta(s, v) \le \delta(s, u) + w(u, v)$ holds on every edge. If every weig
 
 **Code.** `bellman_ford` in `src/paths.c` counts the rounds that changed a distance and stops after the first round that changes nothing; `relax_passes` runs a given number of rounds without stopping and returns the distances; `dijkstra` returns $-1$ on a negative weight.
 
-**Numerical check.** `test_bellman_ford_negative_weights`: on 200 random graphs with potential-shifted weights, Bellman–Ford equals Floyd–Warshall and equals Dijkstra's distances on the unshifted weights shifted back by $\phi(v) - \phi(s)$, uses at most $n - 1$ rounds, `relax_passes` with $n - 1$ passes gives the same distances, and `dijkstra` refuses every graph that has a negative weight. `test_bellman_ford_rounds_bound_is_tight`: on the path with $n = 50$, reverse order takes exactly 49 rounds and forward order exactly 1.
+**Numerical check.** `test_bellman_ford_negative_weights`: on 200 random graphs with potential-shifted weights, Bellman–Ford equals Floyd–Warshall and equals Dijkstra's distances on the unshifted weights plus $\phi(s) - \phi(v)$, uses at most $n - 1$ rounds, `relax_passes` with $n - 1$ passes gives the same distances, and `dijkstra` refuses every graph that has a negative weight. `test_bellman_ford_rounds_bound_is_tight`: on the path with $n = 50$, reverse order takes exactly 49 rounds and forward order exactly 1.
 
 ## S03 — Negative cycles
 
