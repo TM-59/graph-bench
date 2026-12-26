@@ -44,7 +44,7 @@ and $\delta(s, v) \le \delta(s, u) + w(u, v)$ holds on every edge. If every weig
 
 ![The smallest distance after each round, with and without a negative cycle](figures/negative-cycle.svg)
 
-*Figure: the tentative distance of one vertex of a planted reachable cycle of weight $-1$ after each round, in a random graph (falls without bound, by the cycle weight every few rounds), and the same for the graph with that cycle given weight $+1$ (settles within $n - 1$ rounds).*
+*Figure: the tentative distance of one vertex of a planted reachable cycle of weight $-1$ after each round, in a random graph with 33 vertices: it falls without bound, here by the cycle weight in every round because the three edges of the cycle are stored in their order around it. With that cycle given weight $+1$ the same distance settles at 1 after the first round.*
 
 **Assumptions and where they break.** Only cycles reachable from $s$ count: a negative cycle elsewhere in the graph does not change any distance from $s$ and is not reported. A cycle of weight exactly 0 is not negative and does not prevent convergence. With floating-point weights a cycle whose weight is negative only by rounding could be reported; the test weights are not that close.
 
