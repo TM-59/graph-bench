@@ -38,6 +38,7 @@ Distances are sums of at most $n - 1$ edge weights of size at most 10, so two ex
 | `test_bellman_ford_negative_weights` | on 200 random graphs whose weights $w(u, v) + \phi(u) - \phi(v)$ (with $w \in [0, 10]$, $\phi \in [0, 20]$) are often negative but leave every cycle weight unchanged: Bellman–Ford against Floyd–Warshall and against Dijkstra on $w$ plus $\phi(s) - \phi(v)$; at most $n - 1$ rounds; `relax_passes` with $n - 1$ passes gives the same distances; Dijkstra refuses the negative weights | equal; exact; equal; exact |
 | `test_bellman_ford_rounds_bound_is_tight` | the path $0 \to 1 \to \dots \to n - 1$ with $n = 50$: rounds with the edges stored in reverse order and in order | exactly $n - 1 = 49$ and 1 |
 | `test_negative_cycle_detection` | on 300 random graphs with weights in $[-k, 10]$, $k = 0, 1, \dots, 9$ in turn: the flag of Bellman–Ford against "some $v$ reachable from $s$ has a negative Floyd–Warshall diagonal entry"; both answers occur at least 30 times; when flagged, the cycle from `negative_cycle` uses edges of the graph and has negative weight, and the distance of every vertex of that cycle after $2n$ passes is below its distance after $n$ passes; a planted cycle of weight $-1$ unreachable from $s$ and one of weight 0 are not flagged | exact |
+| `test_worse_keeps_nan` | the helper `worse` that folds the largest error: `worse(NaN, 1)` and `worse(1, NaN)` are NaN, so an error seeded with NaN for a refused call stays NaN; `worse(1, 2)` and `worse(2, 1)` are 2 | exact |
 
 ## Public functions that state no law
 
