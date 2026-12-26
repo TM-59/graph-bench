@@ -316,12 +316,13 @@ static void test_negative_cycle_detection(void)
             cycles_ok += k > 1 && cycle_weight(&g, cycle, k) < 0;
             relax_passes(&g, s, n, dist);
             relax_passes(&g, s, 2 * n, late);
-            double a = INFINITY, b = INFINITY;
-            for (int v = 0; v < n; v++) {
-                a = dist[v] < a ? dist[v] : a;
-                b = late[v] < b ? late[v] : b;
+            /* Every k rounds take each vertex of the cycle once more around it, so n more rounds
+             * (n >= k) lower its distance by at least the cycle weight. */
+            int falls = k > 1;
+            for (int j = 0; j < k; j++) {
+                falls &= late[cycle[j]] < dist[cycle[j]];
             }
-            keeps_falling += b < a;
+            keeps_falling += falls;
         } else {
             clear++;
         }

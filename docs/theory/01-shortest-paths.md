@@ -40,11 +40,11 @@ and $\delta(s, v) \le \delta(s, u) + w(u, v)$ holds on every edge. If every weig
 
 ## S03 — Negative cycles
 
-**Statement.** Bellman–Ford, run for $n$ rounds, still changes a distance in round $n$ if and only if a cycle of negative weight is reachable from $s$. In that case following the predecessors from a vertex changed in round $n$ for $n$ steps lands on a cycle, and that cycle has negative weight; the distances of the vertices that can be reached through it fall without bound as more rounds are run, so $\delta = -\infty$ there and no shortest path exists.
+**Statement.** Bellman–Ford, run for $n$ rounds, still changes a distance in round $n$ if and only if a cycle of negative weight is reachable from $s$. In that case following the predecessors from a vertex changed in round $n$ for $n$ steps lands on a cycle, and that cycle has negative weight; the distances of its vertices, and of every vertex reached through it, fall without bound as more rounds are run: if the cycle has $k$ edges, every $k$ further rounds lower each of its distances by at least the cycle weight, so $\delta = -\infty$ there and no shortest path exists.
 
 ![The smallest distance after each round, with and without a negative cycle](figures/negative-cycle.svg)
 
-*Figure: the smallest tentative distance after each round for a random graph with a planted reachable cycle of weight $-1$ (falls without bound, by the cycle weight every few rounds) and for the same graph with that cycle given weight $+1$ (settles within $n - 1$ rounds).*
+*Figure: the tentative distance of one vertex of a planted reachable cycle of weight $-1$ after each round, in a random graph (falls without bound, by the cycle weight every few rounds), and the same for the graph with that cycle given weight $+1$ (settles within $n - 1$ rounds).*
 
 **Assumptions and where they break.** Only cycles reachable from $s$ count: a negative cycle elsewhere in the graph does not change any distance from $s$ and is not reported. A cycle of weight exactly 0 is not negative and does not prevent convergence. With floating-point weights a cycle whose weight is negative only by rounding could be reported; the test weights are not that close.
 
@@ -52,4 +52,4 @@ and $\delta(s, v) \le \delta(s, u) + w(u, v)$ holds on every edge. If every weig
 
 **Code.** `bellman_ford` in `src/paths.c` returns 1 when round $n$ still changes a distance; `negative_cycle` runs it and returns the vertices of the cycle found by following the predecessors; `relax_passes` gives the distances after a fixed number of rounds.
 
-**Numerical check.** `test_negative_cycle_detection`: on 300 random graphs with weights in $[-k, 10]$, $k = 0, \dots, 9$ in turn, the flag of `bellman_ford` equals the Floyd–Warshall criterion "some vertex reachable from $s$ lies on a negative cycle" ($D_{vv} < 0$), and each answer occurs at least 30 times; for every flagged graph the cycle of `negative_cycle` consists of edges of the graph and has negative weight, and the smallest distance after $2n$ passes is below that after $n$ passes; a planted cycle of weight $-1$ unreachable from $s$, and a reachable cycle of weight 0, are not flagged.
+**Numerical check.** `test_negative_cycle_detection`: on 300 random graphs with weights in $[-k, 10]$, $k = 0, \dots, 9$ in turn, the flag of `bellman_ford` equals the Floyd–Warshall criterion "some vertex reachable from $s$ lies on a negative cycle" ($D_{vv} < 0$), and each answer occurs at least 30 times; for every flagged graph the cycle of `negative_cycle` consists of edges of the graph and has negative weight, and the distance of every vertex of that cycle after $2n$ passes is below its distance after $n$ passes (the smallest distance over all vertices need not fall: it can sit at a vertex that the cycle does not reach); a planted cycle of weight $-1$ unreachable from $s$, and a reachable cycle of weight 0, are not flagged.
