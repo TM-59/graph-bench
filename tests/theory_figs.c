@@ -1,0 +1,183 @@
+/* Regenerates the figures of docs/theory and the measured values quoted there:
+ *   ./theory_figs docs/theory/figures
+ * Every distance is computed by src/paths.c; nothing is drawn by hand. */
+#include "../src/paths.h"
+#include "../src/svg.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static char dir[512];
+static FILE *values;
+
+static const char *path(const char *name)
+{
+    static char buf[600];
+    snprintf(buf, sizeof buf, "%s/%s", dir, name);
+    return buf;
+}
+
+/* S01: Dijkstra against Bellman-Ford on one random graph with 200 vertices and 800 edges. */
+static int agreement(void)
+{
+    enum { N = 200, M = 800 };
+    static double dd[N], db[N], x[N], y[N], line[2] = {0, 0};
+    static int pred[N];
+    Graph g;
+    if (graph_random(&g, N, M, 0, 10, 42) != 0) {
+        return -1;
+    }
+    int rounds = 0, k = 0;
+    dijkstra(&g, 0, dd, pred);
+    bellman_ford(&g, 0, db, pred, &rounds);
+    double worst = 0, far = 0;
+    for (int v = 0; v < N; v++) {
+        if (isfinite(dd[v])) {
+            x[k] = dd[v];
+            y[k++] = db[v];
+            worst = fabs(dd[v] - db[v]) > worst ? fabs(dd[v] - db[v]) : worst;
+            far = dd[v] > far ? dd[v] : far;
+        }
+    }
+    line[1] = far;
+    fprintf(values,
+            "| agreement | n = 200, m = 800, source 0 | %d reachable, largest distance %.6f, largest "
+            "difference %.1e, Bellman-Ford rounds %d |\n",
+            k, far, worst, rounds);
+    graph_free(&g);
+    Series s[2] = {{"y = x", line, line, 2, "#888888", SVG_LINE},
+                   {"vertices", x, y, k, "#1f77b4", SVG_DOTS}};
+    Chart c = {"Distances from Dijkstra against Bellman-Ford", "Dijkstra", "Bellman-Ford", 0, 0, 0,
+               0, NULL, 0, 5};
+    return svg_plot(path("agreement.svg"), &c, s, 2);
+}
+
+/* S02: rounds of Bellman-Ford for random potential-shifted graphs and for the reversed path. */
+static int rounds_figure(void)
+{
+    enum { K = 50 };
+    static double n_of[K], r_of[K], ln[2] = {2, 100}, lr[2] = {1, 99}, dist[100];
+    static int pred[100];
+    uint64_t s = 7;
+    int most = 0;
+    for (int i = 0; i < K; i++) {
+        int n = 2 * (i + 1);
+        Graph g;
+        if (graph_random(&g, n, 3 * n, 0, 10, 100 + (uint64_t)i) != 0) {
+            return -1;
+        }
+        double phi[100];
+        for (int v = 0; v < n; v++) {
+            s = s * 6364136223846793005u + 1442695040888963407u;
+            phi[v] = 20.0 * (double)(s >> 11) / 9007199254740992.0;
+        }
+        for (int e = 0; e < g.m; e++) {
+            g.weight[e] += phi[g.from[e]] - phi[g.to[e]];
+        }
+        int r = 0;
+        bellman_ford(&g, 0, dist, pred, &r);
+        n_of[i] = n;
+        r_of[i] = r;
+        most = r > most ? r : most;
+        if (n % 20 == 0) {
+            fprintf(values, "| rounds | random graph, n = %d, m = %d | %d rounds (bound %d) |\n", n, 3 * n,
+                    r, n - 1);
+        }
+        graph_free(&g);
+    }
+    Graph p;
+    graph_init(&p, 100, 99);
+    for (int i = 98; i >= 0; i--) {
+        graph_add_edge(&p, i, i + 1, 1.0);
+    }
+    int r = 0;
+    bellman_ford(&p, 0, dist, pred, &r);
+    fprintf(values, "| rounds | reversed path, n = 100 | %d rounds (bound 99) |\n", r);
+    fprintf(values, "| rounds | random graphs, n = 2..100 | at most %d rounds |\n", most);
+    graph_free(&p);
+    Series sr[2] = {{"reversed path: n - 1", ln, lr, 2, "#d62728", SVG_LINE},
+                    {"random graphs, m = 3n", n_of, r_of, K, "#1f77b4", SVG_DOTS}};
+    Chart c = {"Rounds of Bellman-Ford that changed a distance", "number of vertices n", "rounds", 0,
+               100, 0, 100, NULL, 0, 5};
+    return svg_plot(path("rounds.svg"), &c, sr, 2);
+}
+
+/* A random graph on 30 vertices plus the cycle 30 -> 31 -> 32 -> 30 of the given weight, entered from
+ * vertex 0 and leading back to vertex 5. */
+static int planted(Graph *g, double cycle)
+{
+    Graph r;
+    if (graph_random(&r, 30, 90, 0, 10, 77) != 0 || graph_init(g, 33, r.m + 5) != 0) {
+        return -1;
+    }
+    for (int e = 0; e < r.m; e++) {
+        graph_add_edge(g, r.from[e], r.to[e], r.weight[e]);
+    }
+    graph_free(&r);
+    graph_add_edge(g, 0, 30, 1.0);
+    graph_add_edge(g, 30, 31, 1.0);
+    graph_add_edge(g, 31, 32, 1.0);
+    graph_add_edge(g, 32, 30, cycle - 2.0);
+    graph_add_edge(g, 31, 5, 2.0);
+    return 0;
+}
+
+/* S03: the distance of vertex 30 after each round, with the cycle of weight -1 and of weight +1. */
+static int negative_figure(void)
+{
+    enum { R = 99 };
+    static double k[R], down[R], up[R], dist[33];
+    Graph neg, pos;
+    if (planted(&neg, -1.0) != 0 || planted(&pos, 1.0) != 0) {
+        return -1;
+    }
+    for (int i = 0; i < R; i++) {
+        k[i] = i + 1;
+        relax_passes(&neg, 0, i + 1, dist);
+        down[i] = dist[30];
+        relax_passes(&pos, 0, i + 1, dist);
+        up[i] = dist[30];
+    }
+    int pred[33], cycle[33];
+    int flag_neg = bellman_ford(&neg, 0, dist, pred, NULL);
+    int flag_pos = bellman_ford(&pos, 0, dist, pred, NULL);
+    int len = negative_cycle(&neg, 0, cycle, 33);
+    fprintf(values,
+            "| negative cycle | weight -1 | flagged %d; cycle of %d vertices starting at %d; d(30) after "
+            "33, 66, 99 rounds = %.1f, %.1f, %.1f |\n",
+            flag_neg, len, len > 0 ? cycle[0] : -1, down[32], down[65], down[98]);
+    fprintf(values, "| negative cycle | weight +1 | flagged %d; d(30) after 33, 66, 99 rounds = %.1f, %.1f, %.1f |\n",
+            flag_pos, up[32], up[65], up[98]);
+    graph_free(&neg);
+    graph_free(&pos);
+    Series s[2] = {{"cycle weight +1", k, up, R, "#2ca02c", SVG_LINE},
+                   {"cycle weight -1", k, down, R, "#d62728", SVG_LINE}};
+    Chart c = {"Distance of a vertex on the planted cycle after each round", "round",
+               "tentative distance of vertex 30", 0, 100, 0, 0, NULL, 0, 5};
+    return svg_plot(path("negative-cycle.svg"), &c, s, 2);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2 || strlen(argv[1]) >= sizeof dir) {
+        fprintf(stderr, "usage: %s <output directory>\n", argv[0]);
+        return 2;
+    }
+    strcpy(dir, argv[1]);
+    values = fopen(path("values.md"), "w");
+    if (!values) {
+        perror("values.md");
+        return 1;
+    }
+    fprintf(values, "# Measured values\n\nWritten by `make theory-figs` (tests/theory_figs.c); "
+                    "do not edit by hand.\n\nRandom graphs from fixed seeds, no self-loops and no "
+                    "parallel edges.\n\n| Figure | Point | Value |\n|---|---|---|\n");
+    int bad = agreement() | rounds_figure() | negative_figure();
+    if (fclose(values) != 0 || bad) {
+        fprintf(stderr, "theory_figs: could not write every figure\n");
+        return 1;
+    }
+    return 0;
+}
