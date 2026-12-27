@@ -16,3 +16,4 @@ Random graphs from fixed seeds, no self-loops and no parallel edges.
 | rounds | random graphs, n = 2..100 | at most 8 rounds |
 | negative cycle | weight -1 | flagged 1; cycle of 3 vertices starting at 30; d(30) after 33, 66, 99 rounds = -32.0, -65.0, -98.0 |
 | negative cycle | weight +1 | flagged 0; d(30) after 33, 66, 99 rounds = 1.0, 1.0, 1.0 |
+| max flow | n = 10, m = 36, integer capacities | flow 28; 256 cuts from 28 to 96 |
