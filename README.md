@@ -57,11 +57,34 @@ A connected graph has a walk that uses every edge once exactly when 0 or 2 of it
 | Hamilton cycle on the 2075 graphs with $3 \le n \le 6$ that satisfy Ore's condition | found on all | Ore's theorem | exact |
 | $K_{k, k+1}$, $k \le 6$, smallest degree $(n - 1)/2$ | no Hamilton cycle | Dirac's bound is sharp | exact |
 
+### Small Ramsey numbers
+
+Every colouring of the edges of $K_6$ in two colours has a triangle of one colour, and one colouring of $K_5$, a pentagon with its pentagram, has none: $R(3, 3) = 6$. A complete search counts the colourings without such a triangle and also shows $R(3, 4) = 9$ ([src/ramsey.c](src/ramsey.c), theory in [docs/theory/05-ramsey.md](docs/theory/05-ramsey.md)).
+
+![The colouring of K5 without a triangle of one colour](docs/theory/figures/ramsey-k5.svg)
+
+### Site percolation
+
+Sites of a square lattice are occupied in random order until the top row meets the bottom row. The mean occupation at that moment, extrapolated from four lattice sizes with the exponent $-3/4$, estimates the threshold $p_c$ ([src/percolation.c](src/percolation.c), theory in [docs/theory/06-percolation.md](docs/theory/06-percolation.md)).
+
+![Spanning probability against the occupation probability](docs/theory/figures/spanning.svg)
+
+| Check | Measured | Theory | Tolerance |
+|---|---|---|---|
+| Colourings of $K_1, \dots, K_6$ without a triangle of one colour | 1, 2, 6, 18, 12, 0, equal to the count over all $2^{n(n-1)/2}$ | $R(3, 3) = 6$ | exact |
+| Colourings without a red $K_3$ and a blue $K_4$ | 17640 for $K_8$, 0 for $K_9$ | $R(3, 4) = 9$ | exact |
+| Fewest triangles of one colour in $K_5$, $K_6$, $K_7$ | 0, 2, 4 | Goodman's bound | exact |
+| Threshold from $L = 16, 32, 64, 128$, 4000 samples each | 0.593512, relative difference $1.3 \times 10^{-3}$ | $p_c = 0.592746$ | 0.5 % |
+| Exponent of the width of the threshold | $-0.682$, off by 9.1 % | $-1/\nu = -3/4$ for $L \to \infty$ | 10 % |
+| Spanning probability at $p_c$, $L = 64$ and 128 | 0.4988 and 0.5002 | $1/2$ | 0.05 |
+
+The width exponent passes only narrowly: at these sizes it is still 9.1 % from its limit.
+
 ## Running
 
 ```sh
 make               # build the tests and the figure generator
-make test          # the models against theory (under a second)
+make test          # the models against theory (a few seconds)
 make check         # build, tests and the theory handbook check
 make theory-figs   # regenerate docs/theory/figures and values.md
 make theory-check  # docs/theory against the code
@@ -71,7 +94,7 @@ Needs a C11 compiler and `make`; the handbook check needs Python 3 (standard lib
 
 ## Planned models
 
-Discrete mathematics, graphs and optimisation: Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
+Discrete mathematics, graphs and optimisation: Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
 
 ## License
 

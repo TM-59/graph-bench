@@ -4,6 +4,8 @@
 #include "../src/colouring.h"
 #include "../src/flow.h"
 #include "../src/paths.h"
+#include "../src/percolation.h"
+#include "../src/ramsey.h"
 #include "../src/svg.h"
 #include "../src/walks.h"
 
@@ -291,6 +293,138 @@ static int walks_figures(void)
     return svg_plot(path("euler.svg"), &ce, e, 3) | svg_plot(path("hamilton.svg"), &ch, h, 2);
 }
 
+/* The next neighbour of v on a cycle of g that was entered from the vertex from. */
+static int onward(const SimpleGraph *g, int from, int v)
+{
+    int u = 0;
+    while (u == from || !simple_has_edge(g, v, u)) {
+        u++;
+    }
+    return u;
+}
+
+/* S08: the colouring of K5 drawn around its red cycle, and the triangles of one colour over all
+ * colourings of K5 and K6. */
+static int ramsey_figures(void)
+{
+    const double pi = acos(-1.0);
+    static double x[2][6], y[2][6], number[2][21], share[2][21];
+    SimpleGraph red, blue = {5, {0}};
+    double px[5], py[5];
+    if (good_colourings(5, 3, 3, &red) == 0) {
+        return -1;
+    }
+    for (int k = 0, v = 0, from = -1; k < 5; k++) {
+        int to = onward(&red, from, v);
+        px[v] = sin(2 * pi * k / 5);
+        py[v] = cos(2 * pi * k / 5);
+        from = v;
+        v = to;
+    }
+    for (int u = 0; u < 5; u++) {
+        for (int v = 0; v < u; v++) {
+            if (!simple_has_edge(&red, u, v)) {
+                simple_add_edge(&blue, u, v);
+            }
+        }
+    }
+    for (int c = 0; c < 2; c++) {
+        for (int k = 0, v = 0, from = -1; k < 6; k++) {
+            int to = onward(c ? &blue : &red, from, v);
+            x[c][k] = px[v];
+            y[c][k] = py[v];
+            from = v;
+            v = to;
+        }
+    }
+    for (int n = 5; n <= 6; n++) {
+        uint32_t all = UINT32_C(1) << (n * (n - 1) / 2);
+        for (uint32_t code = 0; code < all; code++) {
+            SimpleGraph g = simple_from_code(n, code);
+            share[n - 5][one_colour_triangles(&g)] += 1.0 / all;
+        }
+        for (int k = 0; k <= 20; k++) {
+            number[n - 5][k] = k;
+        }
+        fprintf(values,
+                "| ramsey | colourings of K%d | %ld without a triangle of one colour; share with 0, 1, 2 "
+                "such triangles: %.6f, %.6f, %.6f |\n",
+                n, good_colourings(n, 3, 3, &red), share[n - 5][0], share[n - 5][1], share[n - 5][2]);
+    }
+    fprintf(values, "| ramsey | colourings without a red K3 and a blue K4 | K8: %ld, K9: %ld |\n",
+            good_colourings(8, 3, 4, &red), good_colourings(9, 3, 4, &red));
+    Series k5[2] = {{"red edges: a pentagon", x[0], y[0], 6, "#d62728", SVG_LINE_DOTS},
+                    {"blue edges: a pentagram", x[1], y[1], 6, "#1f77b4", SVG_LINE_DOTS}};
+    /* Equal scales on both axes: the plot is 630 by 320. */
+    Chart ck = {"A colouring of K5 without a triangle of one colour", "", "", -2.3625, 2.3625, -1.2,
+                1.2, NULL, 0, 4};
+    Series tri[2] = {{"K5", number[0], share[0], 11, "#d62728", SVG_LINE_DOTS},
+                     {"K6", number[1], share[1], 21, "#1f77b4", SVG_LINE_DOTS}};
+    Chart ct = {"Triangles of one colour over all colourings", "number of triangles of one colour",
+                "share of the colourings", -1, 21, -0.03, 0.3, NULL, 0, 11};
+    return svg_plot(path("ramsey-k5.svg"), &ck, k5, 2) |
+           svg_plot(path("ramsey-triangles.svg"), &ct, tri, 2);
+}
+
+/* S09: the spanning probability of four lattices, and their mean thresholds against L^(-3/4). */
+static int percolation_figures(void)
+{
+    enum { SIZES = 4, SAMPLES = 4000, LARGEST = 128, GRID = 61 };
+    const double critical = 0.59274605079210;
+    const int sizes[SIZES] = {16, 32, 64, LARGEST};
+    const char *names[SIZES] = {"L = 16", "L = 32", "L = 64", "L = 128"};
+    const char *colors[SIZES] = {"#2ca02c", "#ff7f0e", "#1f77b4", "#d62728"};
+    static int order[LARGEST * LARGEST];
+    static double grid[GRID], spans[SIZES][GRID];
+    double x[SIZES], mean[SIZES], error[SIZES];
+    uint64_t state = 2026;
+    Series curves[SIZES];
+    for (int i = 0; i < GRID; i++) {
+        grid[i] = 0.45 + 0.3 * i / (GRID - 1);
+    }
+    for (int j = 0; j < SIZES; j++) {
+        int L = sizes[j];
+        double sum = 0, squares = 0;
+        for (int k = 0; k < SAMPLES; k++) {
+            site_order(L, &state, order);
+            double p = spanning_count(L, order) / (L * L + 1.0);
+            sum += p;
+            squares += p * p;
+            for (int i = 0; i < GRID; i++) {
+                spans[j][i] += (p <= grid[i]) / (double)SAMPLES;
+            }
+        }
+        x[j] = pow(L, -0.75);
+        mean[j] = sum / SAMPLES;
+        double deviation = sqrt(squares / SAMPLES - mean[j] * mean[j]);
+        error[j] = deviation / sqrt(SAMPLES);
+        fprintf(values, "| percolation | L = %d, %d samples | mean threshold %.6f +- %.6f, deviation %.6f |\n",
+                L, SAMPLES, mean[j], error[j], deviation);
+        curves[j] = (Series){names[j], grid, spans[j], GRID, colors[j], SVG_LINE};
+    }
+    /* The fitted line passes through its value at 0 and the weighted mean of the points. */
+    double at_zero = line_at_zero(SIZES, x, mean, error), w = 0, wx = 0, wy = 0;
+    for (int j = 0; j < SIZES; j++) {
+        double q = 1 / (error[j] * error[j]);
+        w += q;
+        wx += q * x[j];
+        wy += q * mean[j];
+    }
+    double fx[2] = {0, 0.14}, fy[2] = {at_zero, at_zero + 0.14 * (wy / w - at_zero) / (wx / w)};
+    double ry[2] = {critical, critical};
+    fprintf(values, "| percolation | L to infinity | p_c = %.6f (reference %.6f, relative difference %.2e) |\n",
+            at_zero, critical, fabs(at_zero / critical - 1));
+    Chart cs = {"Spanning probability of L x L lattices", "occupation probability p",
+                "share of samples that span", 0.45, 0.75, 0, 1, "p_c = 0.592746", critical, 10};
+    Series fit[3] = {{"mean threshold", x, mean, SIZES, "#1f77b4", SVG_DOTS},
+                     {"weighted straight line", fx, fy, 2, "#1f77b4", SVG_LINE},
+                     {"reference p_c = 0.592746", fx, ry, 2, "#d62728", SVG_LINE}};
+    Chart cf = {"Mean threshold against the size of the lattice", "L^(-3/4)", "mean threshold", 0, 0.14,
+                0.588, 0.595, NULL, 0, 7};
+    return svg_plot(path("spanning.svg"), &cs, curves, SIZES) |
+           svg_plot(path("threshold.svg"), &cf, fit, 3);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2 || strlen(argv[1]) >= sizeof dir) {
@@ -307,7 +441,7 @@ int main(int argc, char **argv)
                     "do not edit by hand.\n\nRandom graphs from fixed seeds, no self-loops and no "
                     "parallel edges.\n\n| Figure | Point | Value |\n|---|---|---|\n");
     int bad = agreement() | rounds_figure() | negative_figure() | max_flow_figure() |
-              brooks_figure() | walks_figures();
+              brooks_figure() | walks_figures() | ramsey_figures() | percolation_figures();
     if (fclose(values) != 0 || bad) {
         fprintf(stderr, "theory_figs: could not write every figure\n");
         return 1;

@@ -13,6 +13,8 @@ Why the program is correct, from the repository alone: every theorem the code re
 2. [Maximum flow and minimum cut](02-max-flow.md) — the value of a maximum flow equals the capacity of a minimum cut
 3. [Graph colouring and Brooks' theorem](03-colouring.md) — the chromatic number is at most the largest degree, except for complete graphs and odd cycles
 4. [Euler and Hamilton paths](04-euler-hamilton.md) — an Euler path exists exactly with 0 or 2 odd degrees; large degrees force a Hamilton cycle
+5. [Small Ramsey numbers](05-ramsey.md) — $R(3, 3) = 6$ and $R(3, 4) = 9$ by complete search, and Goodman's bound on triangles of one colour
+6. [The site percolation threshold](06-percolation.md) — $p_c$ of the square lattice from finite-size scaling
 
 ## How the pieces depend on each other
 
@@ -24,6 +26,8 @@ flowchart TD
     S05["S05 Brooks: chi <= Delta unless complete or an odd cycle"]
     S06["S06 Euler path: 0 or 2 odd degrees"]
     S07["S07 Ore and Dirac: large degrees give a Hamilton cycle"]
+    S08["S08 R(3,3) = 6, R(3,4) = 9"]
+    S09["S09 site percolation: p_c = 0.592746 on the square lattice"]
 ```
 
 ## Coverage: statement → page → figure → code → test
@@ -37,6 +41,8 @@ flowchart TD
 | S05 | A connected simple graph with largest degree $\Delta$ has $\chi \le \Delta$, unless it is complete or a cycle of odd length, where $\chi = \Delta + 1$ | [3](03-colouring.md) | `figures/brooks.svg` | `src/colouring.c#chromatic_number`, `src/colouring.c#largest_degree` | `tests/test_colouring.c#test_chromatic_number`, `tests/test_colouring.c#test_brooks_small_graphs`, `tests/test_colouring.c#test_brooks_random_graphs` |
 | S06 | A graph whose edges lie in one component has a walk that uses every edge once if and only if 0 or 2 of its vertices have odd degree | [4](04-euler-hamilton.md) | `figures/euler.svg` | `src/walks.c#euler_path` | `tests/test_walks.c#test_euler_path_iff_degrees`, `tests/test_walks.c#test_euler_path_by_search` |
 | S07 | A simple graph with $n \ge 3$ vertices in which $\deg u + \deg v \ge n$ for all $u, v$ not joined has a cycle through every vertex; the smallest degree $(n - 1)/2$ is not enough | [4](04-euler-hamilton.md) | `figures/hamilton.svg` | `src/walks.c#hamilton_path` | `tests/test_walks.c#test_hamilton_by_permutations`, `tests/test_walks.c#test_ore_condition`, `tests/test_walks.c#test_dirac_bound_is_sharp` |
+| S08 | Every colouring of the edges of $K_6$ in two colours has a triangle of one colour, and one of $K_5$ has none: $R(3, 3) = 6$; likewise $R(3, 4) = 9$; $K_6$ always has at least 2 such triangles and $K_7$ at least 4 | [5](05-ramsey.md) | `figures/ramsey-k5.svg`, `figures/ramsey-triangles.svg` | `src/ramsey.c#good_colourings`, `src/ramsey.c#one_colour_triangles` | `tests/test_ramsey.c#test_ramsey_3_3`, `tests/test_ramsey.c#test_ramsey_3_4`, `tests/test_ramsey.c#test_goodman_minimum` |
+| S09 | Site percolation on the square lattice has its threshold at $p_c = 0.592746\ldots$; the mean threshold of an $L \times L$ square approaches it and its width falls like $L^{-3/4}$, and the spanning probability at $p_c$ tends to $1/2$ | [6](06-percolation.md) | `figures/spanning.svg`, `figures/threshold.svg` | `src/percolation.c#site_order`, `src/percolation.c#spanning_count`, `src/percolation.c#line_at_zero` | `tests/test_percolation.c#test_spanning_count`, `tests/test_percolation.c#test_line_at_zero`, `tests/test_percolation.c#test_threshold`, `tests/test_percolation.c#test_scaling` |
 
 ## Checks and tolerances
 
@@ -60,6 +66,13 @@ Distances are sums of at most $n - 1$ edge weights of size at most 10, so two ex
 | `test_hamilton_by_permutations` | on all labelled graphs with $n \le 6$: existence of a path and of a cycle against going through all $n!$ orders; each one returned visits every vertex once along edges | exact |
 | `test_ore_condition` | all labelled graphs with $3 \le n \le 6$, and 200 random graphs with $7 \le n \le 12$, that satisfy Ore's condition have a Hamilton cycle | exact |
 | `test_dirac_bound_is_sharp` | $K_{k, k+1}$ has a Hamilton path and no Hamilton cycle, $K_{k, k}$ has a cycle if and only if $k \ge 2$, for $k \le 6$ | exact |
+| `test_ramsey_3_3` | the number of colourings of $K_n$, $n \le 6$, without a triangle of one colour, against a count over all $2^{n(n-1)/2}$; positive for $n \le 5$, 0 for $n = 6$ | exact |
+| `test_ramsey_3_4` | a colouring of $K_8$ without a red triangle and a blue $K_4$ exists; for $K_9$ there is none | exact |
+| `test_goodman_minimum` | Goodman's formula against the triangles counted one by one on every colouring of $K_3, \dots, K_6$; the minimum over all colourings of $K_5, K_6, K_7$ is 0, 2, 4 | exact |
+| `test_spanning_count` | on 300 random orders with $L \le 12$: a flood fill finds a crossing with $k$ occupied sites and none with $k - 1$; the mean of $k/5$ over the 24 orders of the $2 \times 2$ lattice against $8/15$ | exact; $1 \times 10^{-12}$ (relative) |
+| `test_line_at_zero` | the weighted fit on three points of $y = 3 + 2x$ | $1 \times 10^{-12}$ (relative) |
+| `test_threshold` | the threshold extrapolated from $L = 16, 32, 64, 128$ with 4000 samples each against $p_c = 0.59274605$ | 0.5 % |
+| `test_scaling` | on the same samples: the slope of $\log \sigma_L$ against $\log L$ against $-3/4$; the share of samples that span at $p_c$ against $1/2$ for $L = 64$ and 128 | 10 %; 0.05 (absolute) |
 | `test_worse_keeps_nan` | the helper `worse` that folds the largest error: `worse(NaN, 1)` and `worse(1, NaN)` are NaN, so an error seeded with NaN for a refused call stays NaN; `worse(1, 2)` and `worse(2, 1)` are 2 | exact |
 
 ## Public functions that state no law
