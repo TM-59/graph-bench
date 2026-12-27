@@ -1,9 +1,11 @@
 /* Regenerates the figures of docs/theory and the measured values quoted there:
  *   ./theory_figs docs/theory/figures
  * Everything plotted is computed by the models in src; nothing is drawn by hand. */
+#include "../src/colouring.h"
 #include "../src/flow.h"
 #include "../src/paths.h"
 #include "../src/svg.h"
+#include "../src/walks.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -200,6 +202,95 @@ static int max_flow_figure(void)
     return svg_plot(path("max-flow.svg"), &c, s, 2);
 }
 
+/* S05: chromatic number against largest degree for random graphs and for the exceptions. */
+static int brooks_figure(void)
+{
+    enum { WANT = 400, EXTRA = 14 };
+    static double x[2][WANT + EXTRA], y[2][WANT + EXTRA];
+    int count[2] = {0, 0}, colour[SIMPLE_MAX], random_exceptions = 0;
+    for (int i = 0, seed = 1; i < WANT + EXTRA; seed++) {
+        SimpleGraph g = {0, {0}};
+        if (i < WANT) {
+            g = simple_random(6 + seed % 9, 0.2 + 0.08 * (seed % 10), 9000 + (uint64_t)seed);
+        } else if (i < WANT + 9) {
+            g = simple_random(i - WANT + 1, 1.0, 1);
+        } else {
+            g.n = 5 + 2 * (i - WANT - 9);
+            for (int v = 0; v < g.n; v++) {
+                simple_add_edge(&g, v, (v + 1) % g.n);
+            }
+        }
+        if (!simple_connected(&g)) {
+            continue;
+        }
+        int chi = chromatic_number(&g, colour), delta = largest_degree(&g), above = chi > delta;
+        random_exceptions += above && i < WANT;
+        x[above][count[above]] = delta;
+        y[above][count[above]++] = chi;
+        i++;
+    }
+    fprintf(values,
+            "| brooks | %d random graphs, %d complete graphs and odd cycles | chi <= Delta: %d; "
+            "chi = Delta + 1: %d, of which random %d |\n",
+            WANT, EXTRA, count[0], count[1], random_exceptions);
+    const double lx[2] = {0, 13}, equal[2] = {0, 13}, above[2] = {1, 14};
+    Series s[4] = {{"chi = Delta + 1", lx, above, 2, "#d62728", SVG_LINE},
+                   {"complete graphs and odd cycles", x[1], y[1], count[1], "#d62728", SVG_DOTS},
+                   {"chi = Delta", lx, equal, 2, "#1f77b4", SVG_LINE},
+                   {"other connected graphs", x[0], y[0], count[0], "#1f77b4", SVG_DOTS}};
+    Chart c = {"Chromatic number against the largest degree", "largest degree Delta",
+               "chromatic number chi", -1, 14, 0, 15, NULL, 0, 5};
+    return svg_plot(path("brooks.svg"), &c, s, 4);
+}
+
+/* S06 and S07: over all labelled graphs, the share with an Euler path by the number of odd vertices
+ * (connected graphs) and the share with a Hamilton cycle by the smallest degree. */
+static int walks_figures(void)
+{
+    static double odd[3][4], euler[3][4], degree[2][6], hamilton[2][6];
+    int walk[EULER_MAX], order[SIMPLE_MAX];
+    for (int n = 4; n <= 6; n++) {
+        int all_e[4] = {0}, yes_e[4] = {0}, all_h[6] = {0}, yes_h[6] = {0};
+        for (uint32_t code = 0; code < 1u << (n * (n - 1) / 2); code++) {
+            SimpleGraph g = simple_from_code(n, code);
+            int odds = 0, least = n;
+            for (int v = 0; v < n; v++) {
+                int d = simple_degree(&g, v);
+                odds += d % 2;
+                least = d < least ? d : least;
+            }
+            if (simple_connected(&g)) {
+                all_e[odds / 2]++;
+                yes_e[odds / 2] += euler_path(&g, walk) > 0;
+            }
+            all_h[least]++;
+            yes_h[least] += hamilton_path(&g, 1, order);
+        }
+        for (int k = 0; k <= n / 2; k++) {
+            odd[n - 4][k] = 2 * k + 0.08 * (n - 5); /* side by side, so that no dot hides another */
+            euler[n - 4][k] = (double)yes_e[k] / all_e[k];
+            fprintf(values, "| euler | n = %d, %d odd vertices | %d of %d connected graphs |\n", n, 2 * k,
+                    yes_e[k], all_e[k]);
+        }
+        for (int d = 0; n > 4 && d < n; d++) {
+            degree[n - 5][d] = d;
+            hamilton[n - 5][d] = (double)yes_h[d] / all_h[d];
+            fprintf(values, "| hamilton | n = %d, smallest degree %d | %d of %d graphs |\n", n, d,
+                    yes_h[d], all_h[d]);
+        }
+    }
+    Series e[3] = {{"4 vertices", odd[0], euler[0], 3, "#2ca02c", SVG_DOTS},
+                   {"5 vertices", odd[1], euler[1], 3, "#d62728", SVG_DOTS},
+                   {"6 vertices", odd[2], euler[2], 4, "#1f77b4", SVG_DOTS}};
+    Chart ce = {"Connected graphs with an Euler path", "number of vertices of odd degree",
+                "share of the graphs", -1, 7, -0.5, 1.5, NULL, 0, 8};
+    Series h[2] = {{"5 vertices", degree[0], hamilton[0], 5, "#d62728", SVG_LINE_DOTS},
+                   {"6 vertices", degree[1], hamilton[1], 6, "#1f77b4", SVG_LINE_DOTS}};
+    Chart ch = {"Graphs with a Hamilton cycle", "smallest degree", "share of the graphs", -1, 7,
+                -0.5, 1.5, "n / 2 for n = 6", 3, 8};
+    return svg_plot(path("euler.svg"), &ce, e, 3) | svg_plot(path("hamilton.svg"), &ch, h, 2);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2 || strlen(argv[1]) >= sizeof dir) {
@@ -215,7 +306,8 @@ int main(int argc, char **argv)
     fprintf(values, "# Measured values\n\nWritten by `make theory-figs` (tests/theory_figs.c); "
                     "do not edit by hand.\n\nRandom graphs from fixed seeds, no self-loops and no "
                     "parallel edges.\n\n| Figure | Point | Value |\n|---|---|---|\n");
-    int bad = agreement() | rounds_figure() | negative_figure() | max_flow_figure();
+    int bad = agreement() | rounds_figure() | negative_figure() | max_flow_figure() |
+              brooks_figure() | walks_figures();
     if (fclose(values) != 0 || bad) {
         fprintf(stderr, "theory_figs: could not write every figure\n");
         return 1;

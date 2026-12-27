@@ -11,6 +11,8 @@ Why the program is correct, from the repository alone: every theorem the code re
 
 1. [Shortest paths: Dijkstra and Bellman–Ford](01-shortest-paths.md) — optimal substructure, Dijkstra on non-negative weights, Bellman–Ford in at most $n - 1$ rounds, negative cycles
 2. [Maximum flow and minimum cut](02-max-flow.md) — the value of a maximum flow equals the capacity of a minimum cut
+3. [Graph colouring and Brooks' theorem](03-colouring.md) — the chromatic number is at most the largest degree, except for complete graphs and odd cycles
+4. [Euler and Hamilton paths](04-euler-hamilton.md) — an Euler path exists exactly with 0 or 2 odd degrees; large degrees force a Hamilton cycle
 
 ## How the pieces depend on each other
 
@@ -19,6 +21,9 @@ flowchart TD
     S01["S01 optimal substructure; Dijkstra = Bellman-Ford on non-negative weights"] --> S02["S02 Bellman-Ford with negative weights: at most n - 1 rounds, tight"]
     S02 --> S03["S03 Bellman-Ford flags exactly the negative cycles reachable from s"]
     S04["S04 max flow = min cut"]
+    S05["S05 Brooks: chi <= Delta unless complete or an odd cycle"]
+    S06["S06 Euler path: 0 or 2 odd degrees"]
+    S07["S07 Ore and Dirac: large degrees give a Hamilton cycle"]
 ```
 
 ## Coverage: statement → page → figure → code → test
@@ -29,6 +34,9 @@ flowchart TD
 | S02 | With negative weights but no negative cycle reachable from $s$, Bellman–Ford returns $\delta$ after at most $n - 1$ rounds of relaxing every edge, and a path whose edges are stored in reverse order needs all $n - 1$; Dijkstra's algorithm does not apply | [1](01-shortest-paths.md) | `figures/rounds.svg` | `src/paths.c#bellman_ford`, `src/paths.c#relax_passes`, `src/paths.c#dijkstra` | `tests/test_paths.c#test_bellman_ford_negative_weights`, `tests/test_paths.c#test_bellman_ford_rounds_bound_is_tight` |
 | S03 | Bellman–Ford reports a negative cycle if and only if one is reachable from $s$; the predecessors then contain a cycle of negative weight, and the distances of its vertices keep falling as more rounds are run | [1](01-shortest-paths.md) | `figures/negative-cycle.svg` | `src/paths.c#bellman_ford`, `src/paths.c#negative_cycle`, `src/paths.c#relax_passes` | `tests/test_paths.c#test_negative_cycle_detection` |
 | S04 | The maximum value of a flow from $s$ to $t$ equals the minimum capacity of a cut that separates them; the vertices reachable from $s$ in the residual network form a minimum cut, and integer capacities have an integer maximum flow | [2](02-max-flow.md) | `figures/max-flow.svg` | `src/flow.c#max_flow`, `src/flow.c#cut_capacity` | `tests/test_flow.c#test_flow_equals_minimum_cut`, `tests/test_flow.c#test_flow_is_feasible`, `tests/test_flow.c#test_flow_real_capacities` |
+| S05 | A connected simple graph with largest degree $\Delta$ has $\chi \le \Delta$, unless it is complete or a cycle of odd length, where $\chi = \Delta + 1$ | [3](03-colouring.md) | `figures/brooks.svg` | `src/colouring.c#chromatic_number`, `src/colouring.c#largest_degree` | `tests/test_colouring.c#test_chromatic_number`, `tests/test_colouring.c#test_brooks_small_graphs`, `tests/test_colouring.c#test_brooks_random_graphs` |
+| S06 | A graph whose edges lie in one component has a walk that uses every edge once if and only if 0 or 2 of its vertices have odd degree | [4](04-euler-hamilton.md) | `figures/euler.svg` | `src/walks.c#euler_path` | `tests/test_walks.c#test_euler_path_iff_degrees`, `tests/test_walks.c#test_euler_path_by_search` |
+| S07 | A simple graph with $n \ge 3$ vertices in which $\deg u + \deg v \ge n$ for all $u, v$ not joined has a cycle through every vertex; the smallest degree $(n - 1)/2$ is not enough | [4](04-euler-hamilton.md) | `figures/hamilton.svg` | `src/walks.c#hamilton_path` | `tests/test_walks.c#test_hamilton_by_permutations`, `tests/test_walks.c#test_ore_condition`, `tests/test_walks.c#test_dirac_bound_is_sharp` |
 
 ## Checks and tolerances
 
@@ -44,6 +52,14 @@ Distances are sums of at most $n - 1$ edge weights of size at most 10, so two ex
 | `test_flow_equals_minimum_cut` | on 300 random networks with $2 \le n \le 10$ and integer capacities in $[0, 11]$: the flow value against the minimum over all $2^{n-2}$ cuts and against the capacity of the returned cut; at least 150 networks carry a positive flow | exact |
 | `test_flow_is_feasible` | on the same networks: $0 \le f \le c$, conservation, integer values, full edges out of $S$ and empty edges into it | exact |
 | `test_flow_real_capacities` | on 100 networks with real capacities in $[0, 12]$: the flow value against the minimum over all cuts; a negative capacity is refused | $1 \times 10^{-12} (1 + c(S))$; exact |
+| `test_chromatic_number` | on all 1099 labelled graphs with $n \le 5$: `chromatic_number` against the smallest $k$ with a proper assignment among all $k^n$; the returned colouring is proper | exact |
+| `test_brooks_small_graphs` | on all 27476 connected labelled graphs with $n \le 6$ (the counts 1, 1, 4, 38, 728, 26704 are checked): $\chi \le \Delta$ except for the 18 complete graphs and odd cycles, which have $\chi = \Delta + 1$ | exact |
+| `test_brooks_random_graphs` | on 500 connected random graphs with $7 \le n \le 16$, on $K_n$ ($\chi = n$) and on the cycles $C_n$ ($\chi = 2$ or 3), $3 \le n \le 15$ | exact |
+| `test_euler_path_iff_degrees` | on all 33867 labelled graphs with $n \le 6$: Hierholzer's algorithm succeeds if and only if the edges are connected and at most 2 degrees are odd; each walk returned uses every edge once | exact |
+| `test_euler_path_by_search` | on all labelled graphs with $n \le 5$: the answer against a search through all walks | exact |
+| `test_hamilton_by_permutations` | on all labelled graphs with $n \le 6$: existence of a path and of a cycle against going through all $n!$ orders; each one returned visits every vertex once along edges | exact |
+| `test_ore_condition` | all labelled graphs with $3 \le n \le 6$, and 200 random graphs with $7 \le n \le 12$, that satisfy Ore's condition have a Hamilton cycle | exact |
+| `test_dirac_bound_is_sharp` | $K_{k, k+1}$ has a Hamilton path and no Hamilton cycle, $K_{k, k}$ has a cycle if and only if $k \ge 2$, for $k \le 6$ | exact |
 | `test_worse_keeps_nan` | the helper `worse` that folds the largest error: `worse(NaN, 1)` and `worse(1, NaN)` are NaN, so an error seeded with NaN for a refused call stays NaN; `worse(1, 2)` and `worse(2, 1)` are 2 | exact |
 
 ## Public functions that state no law
@@ -56,4 +72,10 @@ These are plumbing; they appear here so that the check can tell "not a law" from
 | `src/paths.c#graph_free` | releases a graph |
 | `src/paths.c#graph_add_edge` | appends one weighted edge |
 | `src/paths.c#graph_random` | a random graph with a fixed seed, no self-loops and no parallel edges |
+| `src/simple.c#simple_add_edge` | joins two vertices of a simple graph |
+| `src/simple.c#simple_has_edge` | whether two vertices are joined |
+| `src/simple.c#simple_degree` | the number of neighbours of a vertex |
+| `src/simple.c#simple_connected` | whether every vertex can be reached from vertex 0 |
+| `src/simple.c#simple_from_code` | the labelled graph whose edges are the bits of a number, to go through all graphs with $n$ vertices |
+| `src/simple.c#simple_random` | a random simple graph with a fixed seed |
 | `src/svg.c#svg_plot` | writes the line and point charts of this handbook (`make theory-figs`) |
