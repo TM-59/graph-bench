@@ -37,6 +37,26 @@ The largest flow a network with capacities carries from a source to a sink equal
 | Flow value on 300 random networks with integer capacities, $n \le 10$ | equal to the minimum over all $2^{n-2}$ cuts on 300 of 300 | max flow = min cut | exact |
 | The same with real capacities, 100 networks | largest relative difference $2.1 \times 10^{-16}$ | max flow = min cut | $1 \times 10^{-12}$ |
 
+### Colouring and Brooks' theorem
+
+A connected graph with largest degree $\Delta$ can be coloured with $\Delta$ colours unless it is complete or a cycle of odd length (Brooks). The chromatic number is computed exactly by backtracking ([src/colouring.c](src/colouring.c), theory in [docs/theory/03-colouring.md](docs/theory/03-colouring.md)).
+
+![Chromatic number against the largest degree](docs/theory/figures/brooks.svg)
+
+### Euler and Hamilton paths
+
+A connected graph has a walk that uses every edge once exactly when 0 or 2 of its degrees are odd; a cycle through every vertex is guaranteed when all degrees are at least $n / 2$ (Dirac, Ore). Hierholzer's algorithm and a search over the sets of vertices are compared with both statements ([src/walks.c](src/walks.c), theory in [docs/theory/04-euler-hamilton.md](docs/theory/04-euler-hamilton.md)).
+
+![Share of graphs with a Hamilton cycle against the smallest degree](docs/theory/figures/hamilton.svg)
+
+| Check | Measured | Theory | Tolerance |
+|---|---|---|---|
+| Chromatic number of all 1099 labelled graphs with $n \le 5$ | equal to the smallest number of colours found by trying every assignment | — | exact |
+| All 27476 connected labelled graphs with $n \le 6$, 500 random ones with $n \le 16$ | $\chi \le \Delta$ except for 18 small graphs, all complete or odd cycles | Brooks' theorem | exact |
+| Euler path on all 33867 labelled graphs with $n \le 6$ | found on 16970, exactly those with connected edges and 0 or 2 odd degrees | the degree condition | exact |
+| Hamilton cycle on the 2075 graphs with $3 \le n \le 6$ that satisfy Ore's condition | found on all | Ore's theorem | exact |
+| $K_{k, k+1}$, $k \le 6$, smallest degree $(n - 1)/2$ | no Hamilton cycle | Dirac's bound is sharp | exact |
+
 ## Running
 
 ```sh
@@ -51,7 +71,7 @@ Needs a C11 compiler and `make`; the handbook check needs Python 3 (standard lib
 
 ## Planned models
 
-Discrete mathematics, graphs and optimisation: Graph colouring and Brooks' theorem, Euler and Hamilton paths, Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
+Discrete mathematics, graphs and optimisation: Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
 
 ## License
 
