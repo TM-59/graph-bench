@@ -42,3 +42,8 @@ Random graphs from fixed seeds, no self-loops and no parallel edges.
 | ramsey | colourings of K5 | 12 without a triangle of one colour; share with 0, 1, 2 such triangles: 0.011719, 0.253906, 0.263672 |
 | ramsey | colourings of K6 | 0 without a triangle of one colour; share with 0, 1, 2 such triangles: 0.000000, 0.000000, 0.053711 |
 | ramsey | colourings without a red K3 and a blue K4 | K8: 17640, K9: 0 |
+| percolation | L = 16, 4000 samples | mean threshold 0.589805 +- 0.000876, deviation 0.055425 |
+| percolation | L = 32, 4000 samples | mean threshold 0.591249 +- 0.000549, deviation 0.034704 |
+| percolation | L = 64, 4000 samples | mean threshold 0.592578 +- 0.000344, deviation 0.021767 |
+| percolation | L = 128, 4000 samples | mean threshold 0.592683 +- 0.000212, deviation 0.013398 |
+| percolation | L to infinity | p_c = 0.593512 (reference 0.592746, relative difference 1.29e-03) |
