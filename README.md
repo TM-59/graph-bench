@@ -26,6 +26,17 @@ What `make test` compares with theory (measured on the current code; random grap
 
 Random graphs need few rounds: at most 8 for $n \le 100$ and $m = 3n$, against the bound 99 that the reversed path attains.
 
+### Maximum flow and minimum cut
+
+The largest flow a network with capacities carries from a source to a sink equals the smallest capacity of a set of edges that separates them (Ford and Fulkerson). The model augments along shortest residual paths and returns the flow and the cut it proves optimal; the test finds the minimum cut again by going through all of them ([src/flow.c](src/flow.c), theory in [docs/theory/02-max-flow.md](docs/theory/02-max-flow.md)).
+
+![Capacity of every cut of a network and the value of the maximum flow](docs/theory/figures/max-flow.svg)
+
+| Check | Measured | Theory | Tolerance |
+|---|---|---|---|
+| Flow value on 300 random networks with integer capacities, $n \le 10$ | equal to the minimum over all $2^{n-2}$ cuts on 300 of 300 | max flow = min cut | exact |
+| The same with real capacities, 100 networks | largest relative difference $2.1 \times 10^{-16}$ | max flow = min cut | $1 \times 10^{-12}$ |
+
 ## Running
 
 ```sh
@@ -40,7 +51,7 @@ Needs a C11 compiler and `make`; the handbook check needs Python 3 (standard lib
 
 ## Planned models
 
-Discrete mathematics, graphs and optimisation: Max-flow min-cut theorem, Graph colouring and Brooks' theorem, Euler and Hamilton paths, Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
+Discrete mathematics, graphs and optimisation: Graph colouring and Brooks' theorem, Euler and Hamilton paths, Small Ramsey numbers, Site percolation threshold, Linear programming and duality, Convex optimisation convergence, Random graphs and the giant component.
 
 ## License
 
