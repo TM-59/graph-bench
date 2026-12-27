@@ -1,12 +1,14 @@
 /* Regenerates the figures of docs/theory and the measured values quoted there:
  *   ./theory_figs docs/theory/figures
- * Every distance is computed by src/paths.c; nothing is drawn by hand. */
+ * Everything plotted is computed by the models in src; nothing is drawn by hand. */
+#include "../src/flow.h"
 #include "../src/paths.h"
 #include "../src/svg.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static char dir[512];
@@ -159,6 +161,45 @@ static int negative_figure(void)
     return svg_plot(path("negative-cycle.svg"), &c, s, 2);
 }
 
+static int ascending(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+/* S04: every cut of one random network in increasing order of capacity, and the maximum flow. */
+static int max_flow_figure(void)
+{
+    enum { N = 10, M = 36, CUTS = 1 << (N - 2) };
+    static double rank[CUTS], capacity[CUTS], flow[M], line[2] = {0, CUTS}, value[2];
+    int side[N];
+    Graph g;
+    if (graph_random(&g, N, M, 1, 12, 21) != 0) {
+        return -1;
+    }
+    for (int e = 0; e < M; e++) {
+        g.weight[e] = floor(g.weight[e]);
+    }
+    for (int k = 0; k < CUTS; k++) {
+        for (int v = 0; v < N; v++) {
+            side[v] = v == 0 || (v < N - 1 && (k >> (v - 1) & 1));
+        }
+        rank[k] = k;
+        capacity[k] = cut_capacity(&g, side);
+    }
+    qsort(capacity, CUTS, sizeof *capacity, ascending);
+    value[0] = value[1] = max_flow(&g, 0, N - 1, flow, side);
+    fprintf(values,
+            "| max flow | n = %d, m = %d, integer capacities | flow %.0f; %d cuts from %.0f to %.0f |\n", N, M,
+            value[0], CUTS, capacity[0], capacity[CUTS - 1]);
+    graph_free(&g);
+    Series s[2] = {{"capacity of a cut", rank, capacity, CUTS, "#1f77b4", SVG_DOTS},
+                   {"value of the maximum flow", line, value, 2, "#d62728", SVG_LINE}};
+    Chart c = {"No cut is smaller than the maximum flow", "cuts in increasing order of capacity",
+               "capacity", 0, CUTS, 0, 0, NULL, 0, 8};
+    return svg_plot(path("max-flow.svg"), &c, s, 2);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2 || strlen(argv[1]) >= sizeof dir) {
@@ -174,7 +215,7 @@ int main(int argc, char **argv)
     fprintf(values, "# Measured values\n\nWritten by `make theory-figs` (tests/theory_figs.c); "
                     "do not edit by hand.\n\nRandom graphs from fixed seeds, no self-loops and no "
                     "parallel edges.\n\n| Figure | Point | Value |\n|---|---|---|\n");
-    int bad = agreement() | rounds_figure() | negative_figure();
+    int bad = agreement() | rounds_figure() | negative_figure() | max_flow_figure();
     if (fclose(values) != 0 || bad) {
         fprintf(stderr, "theory_figs: could not write every figure\n");
         return 1;

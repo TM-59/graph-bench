@@ -10,6 +10,7 @@ Why the program is correct, from the repository alone: every theorem the code re
 ## Pages
 
 1. [Shortest paths: Dijkstra and Bellman–Ford](01-shortest-paths.md) — optimal substructure, Dijkstra on non-negative weights, Bellman–Ford in at most $n - 1$ rounds, negative cycles
+2. [Maximum flow and minimum cut](02-max-flow.md) — the value of a maximum flow equals the capacity of a minimum cut
 
 ## How the pieces depend on each other
 
@@ -17,6 +18,7 @@ Why the program is correct, from the repository alone: every theorem the code re
 flowchart TD
     S01["S01 optimal substructure; Dijkstra = Bellman-Ford on non-negative weights"] --> S02["S02 Bellman-Ford with negative weights: at most n - 1 rounds, tight"]
     S02 --> S03["S03 Bellman-Ford flags exactly the negative cycles reachable from s"]
+    S04["S04 max flow = min cut"]
 ```
 
 ## Coverage: statement → page → figure → code → test
@@ -26,6 +28,7 @@ flowchart TD
 | S01 | Optimal substructure: every prefix of a shortest path is a shortest path, so $\delta(s, s) = 0$ and $\delta(s, v) = \min_{(u, v) \in E} \big(\delta(s, u) + w(u, v)\big)$; on non-negative weights Dijkstra's algorithm and Bellman–Ford both return $\delta$ | [1](01-shortest-paths.md) | `figures/agreement.svg` | `src/paths.c#dijkstra`, `src/paths.c#bellman_ford`, `src/paths.c#shortest_path` | `tests/test_paths.c#test_dijkstra_matches_bellman_ford`, `tests/test_paths.c#test_optimal_substructure` |
 | S02 | With negative weights but no negative cycle reachable from $s$, Bellman–Ford returns $\delta$ after at most $n - 1$ rounds of relaxing every edge, and a path whose edges are stored in reverse order needs all $n - 1$; Dijkstra's algorithm does not apply | [1](01-shortest-paths.md) | `figures/rounds.svg` | `src/paths.c#bellman_ford`, `src/paths.c#relax_passes`, `src/paths.c#dijkstra` | `tests/test_paths.c#test_bellman_ford_negative_weights`, `tests/test_paths.c#test_bellman_ford_rounds_bound_is_tight` |
 | S03 | Bellman–Ford reports a negative cycle if and only if one is reachable from $s$; the predecessors then contain a cycle of negative weight, and the distances of its vertices keep falling as more rounds are run | [1](01-shortest-paths.md) | `figures/negative-cycle.svg` | `src/paths.c#bellman_ford`, `src/paths.c#negative_cycle`, `src/paths.c#relax_passes` | `tests/test_paths.c#test_negative_cycle_detection` |
+| S04 | The maximum value of a flow from $s$ to $t$ equals the minimum capacity of a cut that separates them; the vertices reachable from $s$ in the residual network form a minimum cut, and integer capacities have an integer maximum flow | [2](02-max-flow.md) | `figures/max-flow.svg` | `src/flow.c#max_flow`, `src/flow.c#cut_capacity` | `tests/test_flow.c#test_flow_equals_minimum_cut`, `tests/test_flow.c#test_flow_is_feasible`, `tests/test_flow.c#test_flow_real_capacities` |
 
 ## Checks and tolerances
 
@@ -38,6 +41,9 @@ Distances are sums of at most $n - 1$ edge weights of size at most 10, so two ex
 | `test_bellman_ford_negative_weights` | on 200 random graphs whose weights $w(u, v) + \phi(u) - \phi(v)$ (with $w \in [0, 10]$, $\phi \in [0, 20]$) are often negative but leave every cycle weight unchanged: Bellman–Ford against Floyd–Warshall and against Dijkstra on $w$ plus $\phi(s) - \phi(v)$; at most $n - 1$ rounds; `relax_passes` with $n - 1$ passes gives the same distances; Dijkstra refuses the negative weights | equal; exact; equal; exact |
 | `test_bellman_ford_rounds_bound_is_tight` | the path $0 \to 1 \to \dots \to n - 1$ with $n = 50$: rounds with the edges stored in reverse order and in order | exactly $n - 1 = 49$ and 1 |
 | `test_negative_cycle_detection` | on 300 random graphs with weights in $[-k, 10]$, $k = 0, 1, \dots, 9$ in turn: the flag of Bellman–Ford against "some $v$ reachable from $s$ has a negative Floyd–Warshall diagonal entry"; both answers occur at least 30 times; when flagged, the cycle from `negative_cycle` uses edges of the graph and has negative weight, and the distance of every vertex of that cycle after $2n$ passes is below its distance after $n$ passes; a planted cycle of weight $-1$ unreachable from $s$ and one of weight 0 are not flagged | exact |
+| `test_flow_equals_minimum_cut` | on 300 random networks with $2 \le n \le 10$ and integer capacities in $[0, 11]$: the flow value against the minimum over all $2^{n-2}$ cuts and against the capacity of the returned cut; at least 150 networks carry a positive flow | exact |
+| `test_flow_is_feasible` | on the same networks: $0 \le f \le c$, conservation, integer values, full edges out of $S$ and empty edges into it | exact |
+| `test_flow_real_capacities` | on 100 networks with real capacities in $[0, 12]$: the flow value against the minimum over all cuts; a negative capacity is refused | $1 \times 10^{-12} (1 + c(S))$; exact |
 | `test_worse_keeps_nan` | the helper `worse` that folds the largest error: `worse(NaN, 1)` and `worse(1, NaN)` are NaN, so an error seeded with NaN for a refused call stays NaN; `worse(1, 2)` and `worse(2, 1)` are 2 | exact |
 
 ## Public functions that state no law
