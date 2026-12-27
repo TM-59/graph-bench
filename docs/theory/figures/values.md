@@ -39,3 +39,6 @@ Random graphs from fixed seeds, no self-loops and no parallel edges.
 | hamilton | n = 6, smallest degree 3 | 1782 of 1782 graphs |
 | hamilton | n = 6, smallest degree 4 | 75 of 75 graphs |
 | hamilton | n = 6, smallest degree 5 | 1 of 1 graphs |
+| ramsey | colourings of K5 | 12 without a triangle of one colour; share with 0, 1, 2 such triangles: 0.011719, 0.253906, 0.263672 |
+| ramsey | colourings of K6 | 0 without a triangle of one colour; share with 0, 1, 2 such triangles: 0.000000, 0.000000, 0.053711 |
+| ramsey | colourings without a red K3 and a blue K4 | K8: 17640, K9: 0 |
